@@ -11,6 +11,7 @@ import matplotlib.pyplot as plt
 from astropy.io import fits
 
 import Definitions_for_matrices as def_mat
+from SPHERE_EFC_Func import create_header_from_dict
 
 # directory where are all the different matrices (CLMatrixOptimiser.HO_IM.fits , etc..)
 MatrixDirectory = os.getcwd()+'/MatricesAndModel/'
@@ -28,14 +29,15 @@ if os.path.isdir(MatrixDirectory) is False:
         os.mkdir(MatrixDirectory)
 
 if detector == 'IFS_OBS_YJ' or detector == 'IFS_OBS_H':
-    #waves = fits.getdata(MatrixDirectory + detector + '_wavelength_full.fits')
-    waves = fits.getdata(MatrixDirectory + detector + '_wavelength.fits')
+    waves = fits.getdata(MatrixDirectory + detector + '_wavelength_full.fits')
+    #waves = fits.getdata(MatrixDirectory + detector + '_wavelength.fits')
     waves = waves * 1e-9
 elif detector == 'IRDIS_H3':
     waves = [1.667e-6]
 onsky = 0 #1 if on sky correction
 
-zone_to_correct = 'vertical' #vertical #horizontal #'FDH'
+
+zone_to_correct = 'Top' #vertical #horizontal #'FDH'
 createPW = False
 probe_type = 'individual_act' #'sinc' #'individual_act'
 
@@ -43,13 +45,13 @@ createwhich = False
 createjacobian = False
 
 #name of the mask that can be saved with createmask and then used in createEFCmatrix
-namemask ='54'
+namemask ='66'
 createmask = True
 
 mask_shape = 'circle' #circle or square
 pix_limit_in_ld = [8, 35, -35, 35] # Only used if mask_shape = 'square'
 circ_rad_in_ld = [3, 16] # Only used if mask_shape = 'circle', in lambda/D
-circ_side = 'Bottom' # Only used if mask_shape = 'circle'. Can be Full, Top, Bottom, Left or Right
+circ_side = 'FDH' # Only used if mask_shape = 'circle'. Can be Full, Top, Bottom, Left or Right
 circ_offset_in_ld = 2 # Only used if mask_shape = 'circle', in lambda/D
 circ_angle = 0 # Only used if mask_shape = 'circle', in degree
 
@@ -81,7 +83,7 @@ else:
 lightsource = lightsource + coro + '_'
 
 #Amplitude in x nm/37 for the PW pokes such that pushact amplitude is equal to x nm
-amplitudePW = 200/37
+amplitudePW = 100/37
 #Amplitude in x nm/37 for the pokes to create the jacobian matrix such that pushact amplitude is equal to x nm (usually 296nm here)
 amplitudeEFCMatrix = 8
 
@@ -129,7 +131,7 @@ if createPW == True:
                                                                             dimimages ,
                                                                             raw_pushact ,
                                                                             amplitudePW,
-                                                                            posprobes ,
+                                                                            posprobes,
                                                                             cutestimation,
                                                                             coro,
                                                                             probe_type,
@@ -160,7 +162,7 @@ if createwhich==True:
 
 
 ##
-if detector == 'IFS_OBS_H':
+if detector == 'IFS_OBS_H' and len(waves) != 39 : # useful for the processing meant to use all the spectral channels
     waves = waves[::2]
 
 if createjacobian==True:
@@ -191,7 +193,20 @@ if createjacobian==True:
 if createmask == True:
     print('...Creating mask DH...')
     maskDH = def_mat.create_mask_in_ld(dimimages, resolinarcsec_pix, np.array(waves), mask_shape, pix_limit_in_ld, circ_rad_in_ld, circ_side, circ_offset_in_ld, circ_angle)
-    fits.writeto(MatrixDirectory + '../mask_DH' + namemask + '.fits', maskDH, overwrite = True)
+    param = {"dimimages": dimimages,
+             "resolinarcsec_pix": resolinarcsec_pix,
+             "number spectral channels": len(waves),
+             "mask_shape": mask_shape,
+             "pix_limit_in_ld": pix_limit_in_ld,
+             "circ_rad_in_ld": circ_rad_in_ld,
+             "circ_side": circ_side,
+             "circ_offset_in_ld": circ_offset_in_ld,
+             "circ_angle": circ_angle
+             }
+
+    head_mask = create_header_from_dict(param)    
+
+    fits.writeto(MatrixDirectory + '../mask_DH' + namemask + '.fits', maskDH, header=head_mask, overwrite = True)
     plt.imshow(maskDH[0]) #Afficher où le DH apparaît sur l'image au final
 
 
