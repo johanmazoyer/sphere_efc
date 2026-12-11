@@ -20,8 +20,8 @@ from joblib.externals.loky import get_reusable_executor
 from functools import partial
 from tqdm import tqdm
 
-#import sphere_efc.Definitions_for_matrices as def_mat
-import Definitions_for_matrices as def_mat
+import sphere_efc.Definitions_for_matrices as def_mat
+#import Definitions_for_matrices as def_mat
 
 #Unit conversion and normalisation
 #influence matrix normalization = defoc meca en rad @ 632 nm
@@ -560,15 +560,17 @@ def process_cube_IFS(filename, output_dir, nb_images_per_stack, remainder):
 
     os.remove(filename)
     os.remove(root + '_cube_DIT_000.fits')
+    os.remove(root + '_cube_resampled_goodfrac_DIT_000.fits')
 
 
-def extract_cube_IFS(file, wavecal_outputdir, cube_outputdir, extraction_parameters):
+def extract_cube_IFS(file, wavecal_outputdir, cube_outputdir, extraction_parameters, use_bkg=True):
 
     hdr = fits.getheader(file)
     expim = get_exptime(file)
     bkg_dir = os.path.dirname(file)
-    #bkg_path = last(bkg_dir+'SPHERE_BKGRD_EFC_IFS_'+str(int(expim))+'s_*.fits')[0]
-    bkg_path = last(bkg_dir+'/SPHERE_BKGRD_EFC_IFS_'+str(int(expim))+'s_*.fits')#[0]
+
+    if use_bkg == False: bkg_path = None
+    else: bkg_path = last(bkg_dir+'/SPHERE_BKGRD_EFC_IFS_'+str(int(expim))+'s_*.fits')#[0]
 
     ndit: int = int(hdr['HIERARCH ESO DET NDIT'])
     for dit_index in tqdm(
@@ -587,7 +589,7 @@ def extract_cube_IFS(file, wavecal_outputdir, cube_outputdir, extraction_paramet
         )
 
 
-def IFS_from_raw_to_cube(param, delta_wave = 5, refine = False, output_dir = None):
+def IFS_from_raw_to_cube(param, delta_wave = 5, refine = False, output_dir = None, do_full_parallel = True):
     detector = param['detector']
     MatrixDirectory = param['MatrixDirectory']
     dir = param['ImageDirectory']
@@ -610,13 +612,21 @@ def IFS_from_raw_to_cube(param, delta_wave = 5, refine = False, output_dir = Non
                 filenames.append(dir + name)
     
     do_extract_cube_IFS = partial(extract_cube_IFS, wavecal_outputdir=wavecal_outputdir, cube_outputdir=output_dir, extraction_parameters=extraction_parameters)  # freeze b and c
-    with Parallel(n_jobs=-1) as parallel:
-        results = parallel(delayed(do_extract_cube_IFS)(filename) for filename in filenames) #CDe
-    #Parallel(n_jobs=-1)(delayed(do_extract_cube_IFS)(filename) for filename in filenames)
+    
+
+    if do_full_parallel:
+        with Parallel(n_jobs=-1) as parallel:
+            results = parallel(delayed(do_extract_cube_IFS)(filename) for filename in filenames)
+        #Parallel(n_jobs=-1)(delayed(do_extract_cube_IFS)(filename) for filename in filenames)
+    
+    else: # Celia's laptop does not survive to the full parallelization, so she has to run do_full_parallel = False
+        results = []
+        for filename in filenames:
+            results.append(do_extract_cube_IFS(filename))
 
     do_process_cube_IFS = partial(process_cube_IFS, output_dir = output_dir, nb_images_per_stack = nb_images_per_stack, remainder = remainder)  # freeze b and c
     with Parallel(n_jobs=-1) as parallel:
-        results = parallel(delayed(do_process_cube_IFS)(filename) for filename in filenames) #CDe
+        results = parallel(delayed(do_process_cube_IFS)(filename) for filename in filenames)
     #Parallel(n_jobs=-1)(delayed(do_process_cube_IFS)(filename) for filename in filenames)
 
     get_reusable_executor().shutdown(wait=False, kill_workers=True)
@@ -1187,6 +1197,7 @@ def FullIterEFC(param):
     dir2 = dir + filenameroot
         
     dhsize = param["dhsize"]
+    use_bkg = param["use_bkg"]
     maskDH = fits.getdata(MatrixDirectory+'../mask_DH'+str(dhsize)+'.fits')
 
     if nbiter == 1: 
