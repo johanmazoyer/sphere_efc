@@ -67,7 +67,8 @@ if __name__ == '__main__':
     "estim_algorithm": estim_algorithm,
     "probe_type": probe_type,
     "detector":detector,
-    "correction_channel":correction_channel
+    "correction_channel":correction_channel,
+    "use_bkg":True,
     }
 
 
