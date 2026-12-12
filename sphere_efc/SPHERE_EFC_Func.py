@@ -20,8 +20,8 @@ from joblib.externals.loky import get_reusable_executor
 from functools import partial
 from tqdm import tqdm
 
-import sphere_efc.Definitions_for_matrices as def_mat
-#import Definitions_for_matrices as def_mat
+try: import Definitions_for_matrices as def_mat
+except: import sphere_efc.Definitions_for_matrices as def_mat
 
 #Unit conversion and normalisation
 #influence matrix normalization = defoc meca en rad @ 632 nm
@@ -524,7 +524,7 @@ def pick_wvl_IFS(instrument, delta_wave = 5):
         return nb_images_per_stack, remainder, wavelength_stacked
 
 
-def process_cube_IFS(filename, output_dir, nb_images_per_stack, remainder):
+def process_cube_IFS(filename, output_dir, nb_images_per_stack, remainder, doing_reprocessing = False):
     
     #Stack, rotate and save results from charis
 
@@ -560,7 +560,7 @@ def process_cube_IFS(filename, output_dir, nb_images_per_stack, remainder):
 
     os.remove(filename)
     os.remove(root + '_cube_DIT_000.fits')
-    os.remove(root + '_cube_resampled_goodfrac_DIT_000.fits')
+    if doing_reprocessing: os.remove(root + '_cube_resampled_goodfrac_DIT_000.fits')
 
 
 def extract_cube_IFS(file, wavecal_outputdir, cube_outputdir, extraction_parameters, use_bkg=True):
@@ -589,7 +589,7 @@ def extract_cube_IFS(file, wavecal_outputdir, cube_outputdir, extraction_paramet
         )
 
 
-def IFS_from_raw_to_cube(param, delta_wave = 5, refine = False, output_dir = None, do_full_parallel = True):
+def IFS_from_raw_to_cube(param, delta_wave = 5, refine = False, output_dir = None, do_full_parallel = True, doing_reprocessing=False):
     detector = param['detector']
     MatrixDirectory = param['MatrixDirectory']
     dir = param['ImageDirectory']
@@ -624,7 +624,7 @@ def IFS_from_raw_to_cube(param, delta_wave = 5, refine = False, output_dir = Non
         for filename in filenames:
             results.append(do_extract_cube_IFS(filename))
 
-    do_process_cube_IFS = partial(process_cube_IFS, output_dir = output_dir, nb_images_per_stack = nb_images_per_stack, remainder = remainder)  # freeze b and c
+    do_process_cube_IFS = partial(process_cube_IFS, output_dir = output_dir, nb_images_per_stack = nb_images_per_stack, remainder = remainder, doing_reprocessing=doing_reprocessing)  # freeze b and c
     with Parallel(n_jobs=-1) as parallel:
         results = parallel(delayed(do_process_cube_IFS)(filename) for filename in filenames)
     #Parallel(n_jobs=-1)(delayed(do_process_cube_IFS)(filename) for filename in filenames)
