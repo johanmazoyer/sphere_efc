@@ -740,7 +740,11 @@ def rescale_coherent_component(signal_co, signal_tot, maskDH, nb_loop):
         signal_co_copy = signal_co_copy + best_params2[i]
         signal_co_copy = signal_co_copy * best_params3[i]
     
-    return signal_co_copy, scaling
+    return signal_co_copy, np.sqrt(scaling)
+
+def rescale_coherent_from_calib(coherent_intensity, scaling):
+
+    return coherent_intensity.copy() * scaling**2, scaling
 
 
 def process_PSF(param):
@@ -1045,6 +1049,8 @@ def resultEFC(param):
 
     print('- Creating difference of images...', flush=True)
     Difference, imagecorrection, Images_to_display = createdifference(param)
+
+    calib = fits.getdata(MatrixDirectory + detector + '_' + probe_type + '_' + zone_to_correct + '_' + str(size_probes) + 'nm' + '_EF_rescaled_factor.fits')
     
     for wvl in np.arange(nb_wvl):         
         print('- Estimating the focal plane electric field...', flush=True)
@@ -1056,9 +1062,10 @@ def resultEFC(param):
 
         if rescaling == 1:
             print('- Rescaling solution and computing incoherent component...', flush=True)
-            intensity_co_per_wvl, scaling = rescale_coherent_component(intensity_co_per_wvl, imagecorrection_per_wvl, maskDH[wvl], 5)
-            print('- Applied factor = ' + str(scaling), flush=True)
-            resultatestimation_per_wvl = resultatestimation_per_wvl * scaling
+            #intensity_co_per_wvl, EF_scaling = rescale_coherent_component(intensity_co_per_wvl, imagecorrection_per_wvl, maskDH[wvl], 5)
+            intensity_co_per_wvl, EF_scaling = rescale_coherent_from_calib(intensity_co_per_wvl, calib[wvl])
+            print('- Applied factor = ' + str(EF_scaling), flush=True)
+            resultatestimation_per_wvl = resultatestimation_per_wvl * EF_scaling
         
         intensity_inco_per_wvl = imagecorrection_per_wvl - intensity_co_per_wvl
         

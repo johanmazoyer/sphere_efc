@@ -382,41 +382,43 @@ def high_pass_filter(image, sigma):
 
 
 
+def cost_function_rescale(factor, image1, image2, mask):
+    a = image2 * factor
+    return np.sum(np.abs(image1[np.where(mask)] - a[np.where(mask)])/np.mean(image1[np.where(mask)]))
+
 def rescale_CDI(signal_co, signal_tot, maskCDI):
     filtered_co = signal_co#high_pass_filter(signal_co, 2)
     filtered_tot = signal_tot#high_pass_filter(signal_tot, 2)
 
-    best_params=[]
+    #best_params=[]
     best_params3=[]
     for i in np.arange(10):
-    #     def cost_function(xy_trans):
-    #         unshifted = SPHERE.fancy_xy_trans_slice(filtered_co, xy_trans)
-    #         return np.sum(np.abs(filtered_tot[np.where(maskCDI==1)] - unshifted[np.where(maskCDI==1)])**2*1e5)#SPHERE.correl_mismatch(H3[np.where(mask==0)], unshifted[np.where(mask==0)])
-            
+        # Translation in x,y: compute solution
+        #best_params.append( fmin_powell(cost_function_shiftimage, [0, 0], args = (filtered_tot, filtered_co, maskDH), disp=0, callback=None) )
+        # Apply solution
+        #filtered_co = fancy_xy_trans_slice(filtered_co, best_params[-1])
         
-    #     best_params.append(fmin_powell(cost_function, [0, 0], disp=0, callback=None)) #callback=my_callback
-    #     #print(best_params[-1])
-    #     #print(cost_function([0, 0]),cost_function(best_params[-1]))
-    #     filtered_co = SPHERE.fancy_xy_trans_slice(filtered_co, best_params[-1])
-    
+        # Translation in z: compute solution
+        #best_params2.append( fmin_powell(cost_function_addbias, 1e-5, args = (filtered_tot, filtered_co, maskDH), disp=0, callback=None) )
+        # Apply solution
+        #filtered_co = filtered_co + best_params2[-1]
         
-        def cost_function3(factor):
-            a = filtered_co * factor
-            return np.sum(np.abs(filtered_tot[np.where(maskCDI==1)] - a[np.where(maskCDI==1)])*1e5)
-        
-        best_params3.append(fmin_powell(cost_function3,1, disp=0, callback=None))
-        filtered_co = filtered_co*best_params3[-1]
-
-    print(np.prod(best_params3))
-    #weight = np.sum(np.abs(filtered_tot[np.where(maskCDI==1)] - filtered_co[np.where(maskCDI==1)])*1e5)
-    #print(weight)
+        # Scaling in z: Compute solution
+        best_params3.append( fmin_powell(cost_function_rescale, 0.9, args = (filtered_tot, filtered_co, maskCDI), disp=0, callback=None) )
+        # Apply solution
+        filtered_co = filtered_co * best_params3[-1]
     
+    # Global scaling
+    scaling = np.prod( best_params3 )
     
+    # Compute solution to unfiltered data
+    signal_co_copy = signal_co.copy()
     for i in np.arange(len(best_params3)):
-        #signal_co = SPHERE.fancy_xy_trans_slice(signal_co, best_params[i])
-        signal_co = signal_co*best_params3[i]
+        #signal_co_copy = fancy_xy_trans_slice( signal_co_copy, best_params[i] )
+        #signal_co_copy = signal_co_copy + best_params2[i]
+        signal_co_copy = signal_co_copy * best_params3[i]
         
-    return signal_co
+    return signal_co_copy, np.sqrt(scaling)
 
 
 
